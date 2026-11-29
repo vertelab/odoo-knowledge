@@ -35,7 +35,7 @@
     'website': 'https://vertel.se/apps/odoo-knowledge/document_law',
     'images': ['static/description/banner.png'], # 560x280
     'license': 'AGPL-3',
-    'depends': ['mail','document_page'],
+    'depends': ['mail','document_page','document_ack'],
      "external_dependencies": {
        "python": ["rss_parser", "xmltodict",],
      },
@@ -43,6 +43,7 @@
         'security/ir.model.access.csv',
         "security/security.xml",
         'views/document_law.xml',
+        'views/document_law_ack.xml',
         'views/res_company.xml',
         'wizard/law_import_wizard.xml',
         'data/create_law_records_cron.xml',

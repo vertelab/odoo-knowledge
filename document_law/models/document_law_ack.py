@@ -1,0 +1,135 @@
+# -*- coding: utf-8 -*-
+##############################################################################
+#
+#    Copyright (C) 2026 Vertel Sverige AB (<https://vertel.se>).
+#
+#    This program is free software: you can redistribute it and/or modify
+#    it under the terms of the GNU Affero General Public License as
+#    published by the Free Software Foundation, either version 3 of the
+#    License, or (at your option) any later version.
+#
+#    This program is distributed in the hope that it will be useful,
+#    but WITHOUT ANY WARRANTY; without even the implied warranty of
+#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#    GNU Affero General Public License for more details.
+#
+#    You should have received a copy of the GNU Affero General Public License
+#    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#
+##############################################################################
+
+from odoo import api, fields, models
+
+
+class DocumentLaw(models.Model):
+    """A law is an acknowledgeable document.
+
+    The version marker is rss_subtitel — "t.o.m. SFS 2025:300" — which
+    document_law refreshes from Riksdagen on every amendment. That is what
+    makes an acknowledgement go stale on its own when the act changes: nobody
+    has to remember to look.
+    """
+
+    _name = "document.law"
+    _inherit = ["document.law"]
+
+    ack_required_role_ids = fields.Many2many(
+        "document.ack.role", string="Must be known by",
+        help="The staff groups that have to be informed of this act. Drives "
+             "the coverage query: everyone in these groups should have a "
+             "current acknowledgement.",
+    )
+    acknowledgement_ids = fields.One2many(
+        "document.acknowledgement", "res_id", string="Acknowledgements",
+    )
+    acknowledgement_count = fields.Integer(
+        compute="_compute_acknowledgement_stats",
+    )
+    acknowledgement_stale_count = fields.Integer(
+        compute="_compute_acknowledgement_stats",
+    )
+
+    def _ack_version_label(self):
+        """The law's amendment marker, e.g. 't.o.m. SFS 2025:300'."""
+        self.ensure_one()
+        return self.rss_subtitel or False
+
+    @api.depends("acknowledgement_ids", "acknowledgement_ids.is_stale")
+    def _compute_acknowledgement_stats(self):
+        for rec in self:
+            rec.acknowledgement_count = len(rec.acknowledgement_ids)
+            rec.acknowledgement_stale_count = len(
+                rec.acknowledgement_ids.filtered("is_stale")
+            )
+
+    def action_view_acknowledgements(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.rss_beteckning or self.rss_titel,
+            "res_model": "document.acknowledgement",
+            "view_mode": "list,form",
+            "domain": [
+                ("res_model", "=", "document.law"),
+                ("res_id", "=", self.id),
+            ],
+            "context": {
+                "default_res_model": "document.law",
+                "default_res_id": self.id,
+                "default_res_name": self.display_name,
+            },
+        }
+
+    def action_acknowledge_for_employee(self):
+        """Open a prefilled acknowledgement form for this law."""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": "Ny kvittering",
+            "res_model": "document.acknowledgement",
+            "view_mode": "form",
+            "target": "new",
+            "context": {
+                "default_res_model": "document.law",
+                "default_res_id": self.id,
+                "default_res_name": self.display_name,
+            },
+        }
+
+    def _acknowledgement_coverage(self):
+        """Who is missing a current acknowledgement for this law.
+
+        Returns missing / stale / ok split, so the answer to "who has not been
+        informed" is a list, not a number.
+        """
+        self.ensure_one()
+        employees = self.env["hr.employee"].search([
+            ("company_id", "=", self.company_id.id),
+        ])
+        if self.ack_required_role_ids:
+            employees = employees.filtered(
+                lambda e: e.ack_role_ids & self.ack_required_role_ids
+            )
+
+        current = self._ack_version_label()
+        by_employee = {}
+        for ack in self.acknowledgement_ids:
+            by_employee.setdefault(ack.employee_id.id, []).append(ack)
+
+        missing = self.env["hr.employee"]
+        stale = self.env["hr.employee"]
+        ok = self.env["hr.employee"]
+        for employee in employees:
+            own = by_employee.get(employee.id, [])
+            if not own:
+                missing |= employee
+            elif any(a.version == current for a in own):
+                ok |= employee
+            else:
+                stale |= employee
+        return {
+            "missing": missing,
+            "stale": stale,
+            "ok": ok,
+            "required": employees,
+        }
