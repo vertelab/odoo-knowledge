@@ -28,6 +28,13 @@ class GraphModelConfig(models.Model):
         help='Odoo domain expression to filter records for sync')
     target_queue = fields.Char(string='Target Queue', required=True,
         help='RabbitMQ target queue name')
+    exclude_personal_data = fields.Boolean(
+        string='Exclude Personal Data', default=True,
+        help="Never publish a record whose model declares personal data. "
+             "The graph lives outside Odoo and has no ir.rule: a personal data "
+             "record published there cannot be reached by a deletion in this "
+             "database. Default True — publishing personal data must be an "
+             "active decision, not a side effect of adding a model.")
     key_field_ids = fields.Many2many('ir.model.fields', string='Key Fields',
         domain="[('model_id', '=', model_id)]",
         help='Fields to include in the payload. Leave empty to include all fields.')

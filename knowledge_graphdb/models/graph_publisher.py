@@ -58,6 +58,16 @@ class GraphPublisher(models.AbstractModel):
         Model = self.env.get(model_name)
         if not Model:
             return
+        # Personal data must not leave this database (gdpr-personuppgifter-i-okf
+        # D4). The graph lives outside Odoo and has no ir.rule: a record
+        # published there cannot be reached by a deletion here, so Art. 17
+        # would be unenforceable for it. `exclude_personal_data` defaults to
+        # True — publishing personal data is an active decision.
+        if config.exclude_personal_data and self._is_personal_data_model(Model):
+            _logger.info(
+                'knowledge_graphdb: skipped %s,%s — the model declares personal '
+                'data and exclude_personal_data is set', model_name, record_id)
+            return
         if fields_data is None and operation != 'unlink':
             record = Model.sudo().browse(record_id)
             if record.exists():
@@ -68,6 +78,14 @@ class GraphPublisher(models.AbstractModel):
                     fields_data = record.read()[0]
                 if fields_data and 'id' in fields_data:
                     del fields_data['id']
+        # Access check before publishing (D4). The graph has no ir.rule, so a
+        # record the requester cannot read must not be published — otherwise
+        # the graph becomes a side channel around Odoo's own permissions.
+        if fields_data is not None and not self._may_read(Model, record_id):
+            _logger.info(
+                'knowledge_graphdb: skipped %s,%s — the requesting user cannot '
+                'read the record', model_name, record_id)
+            return
         payload = {
             'tenant_id': self.env.cr.dbname,
             'model': model_name,
@@ -79,6 +97,39 @@ class GraphPublisher(models.AbstractModel):
         }
         routing_key = f"odoo.{model_name}.{operation}"
         self._send(routing_key, payload)
+
+    def _may_read(self, Model, record_id):
+        """True when the requesting user may read the record.
+
+        `sudo()` is deliberately NOT used: the question is what THIS user may
+        see, and sudo would answer for the superuser.
+        """
+        try:
+            record = Model.browse(record_id)
+            return bool(record.exists() and record.check_access_rights(
+                'read', raise_exception=False) is not False
+                and record.check_access_rule('read') is not False)
+        except Exception:  # noqa: BLE001 — a refusal is the safe answer
+            return False
+
+    def _is_personal_data_model(self, Model):
+        """True when the model carries the OKF mixin with personal_data.
+
+        Read from the artifact type contract rather than guessed: the flag is
+        set where the decision was made, and this is a consumer of it.
+        """
+        if 'ai.okf.mixin' not in getattr(Model, '_inherit', []) and \
+                'ai.okf.mixin' not in getattr(Model, '_inherits', {}):
+            return False
+        ArtifactType = self.env.get('ai.artifact.type')
+        if ArtifactType is None:
+            return False
+        artifact_type = ArtifactType.search(
+            [('model_id.model', '=', Model._name)], limit=1)
+        if not artifact_type:
+            return False
+        contract = artifact_type.okf_contract or {}
+        return bool(contract.get('personal_data')) if isinstance(contract, dict) else False
 
     def publish_batch(self, config, records):
         """Publish all records in a batch."""
