@@ -49,14 +49,26 @@
                 <field name="rss_titel" placeholder="Name"/>
               </h1>
             </div>
-            <field name="rss_html" widget="html" placeholder="e.g. Once upon a time..." required="0" options="{'safe': True, 'codeview': True, 'collaborative': True}"/>
             <notebook>
+              <page name="text" string="Lagtext">
+                <field name="rss_html" widget="html" required="0"
+                       options="{'safe': True, 'codeview': True, 'collaborative': True}"
+                       placeholder="Lagtexten hämtas från källan."/>
+              </page>
               <page name="info" string="Information">
                 <group>
                   <group>
                     <field name="stage" invisible="1"/>
                     <field name="company_id" groups="base.group_multi_company"/>
                     <field name="creation_date"/>
+                    <field name="source_id"/>
+                    <field name="rss_beteckning"/>
+                    <field name="rss_subtitel"/>
+                  </group>
+                  <group>
+                    <field name="rss_organ"/>
+                    <field name="rss_publicerad"/>
+                    <field name="rss_dok_id"/>
                   </group>
                 </group>
               </page>

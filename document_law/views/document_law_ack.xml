@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
-    <!-- Bedömningen är trattens första steg: en lag som passerat flödet ska
-         avgöras, inte antas. Knapparna sitter i formuläret så beslutet tas
-         där lagen läses, inte i en separat lista. -->
 
     <!-- Bedömning i listan: 263 lagar bedöms inte en och en i ett formulär.
          Kolumnen är redigerbar, och de tre åtgärderna arbetar på markeringen.
@@ -50,70 +47,6 @@
                             context="{'group_by': 'assessment'}"/>
                     <filter name="group_source" string="Källa"
                             context="{'group_by': 'source_id'}"/>
-                </group>
-            </xpath>
-        </field>
-    </record>
-
-    <record id="view_law_form_assessment" model="ir.ui.view">
-        <field name="name">document.law.form.assessment</field>
-        <field name="model">document.law</field>
-        <field name="inherit_id" ref="document_law.view_law_form"/>
-        <field name="arch" type="xml">
-            <xpath expr="//sheet" position="inside">
-                <group string="Bedömning" name="assessment">
-                    <group>
-                        <field name="assessment" widget="badge"
-                               decoration-success="assessment == 'relevant'"
-                               decoration-muted="assessment == 'not_relevant'"
-                               decoration-warning="assessment == 'pending'"/>
-                        <field name="change_kind"/>
-                        <field name="assessed_by"/>
-                        <field name="assessed_on"/>
-                    </group>
-                    <group>
-                        <button name="action_assess_relevant" type="object"
-                                string="Relevant" class="btn-primary"
-                                invisible="assessment == 'relevant'"/>
-                        <button name="action_assess_not_relevant" type="object"
-                                string="Inte relevant"
-                                invisible="assessment == 'not_relevant'"/>
-                        <button name="action_reset_assessment" type="object"
-                                string="Återställ" class="btn-link"
-                                invisible="assessment == 'pending'"/>
-                    </group>
-                </group>
-            </xpath>
-            <xpath expr="//field[@name='assessment']" position="after">
-                <field name="assessment_note"
-                       placeholder="Varför bedömdes den så?"/>
-            </xpath>
-        </field>
-    </record>
-
-    <record id="view_law_form_ack" model="ir.ui.view">
-        <field name="name">document.law.form.ack</field>
-        <field name="model">document.law</field>
-        <field name="inherit_id" ref="document_law.view_law_form"/>
-        <field name="arch" type="xml">
-            <xpath expr="//sheet" position="inside">
-                <group string="Kvitteringar" name="acknowledgements">
-                    <group>
-                        <field name="ack_required_role_ids" widget="many2many_tags"/>
-                        <field name="acknowledgement_count"/>
-                        <field name="acknowledgement_stale_count"
-                               decoration-warning="acknowledgement_stale_count &gt; 0"/>
-                    </group>
-                    <group>
-                        <button name="action_acknowledge_for_employee"
-                                type="object"
-                                string="Registrera kvittering"
-                                class="btn-link"/>
-                        <button name="action_view_acknowledgements"
-                                type="object"
-                                string="Visa alla kvitteringar"
-                                class="btn-link"/>
-                    </group>
                 </group>
             </xpath>
         </field>
@@ -199,5 +132,50 @@
               parent="menu_law_assessment"
               action="action_law_assessment_relevant"
               sequence="30"/>
+
+
+    <!-- Bedömning och kvittering är lagens två beslut, och de hör ovanför
+         texten — inte inblandade i flikarna. En lag som inte bedömts ska
+         synas innan man läser den, inte efter. -->
+
+    <record id="view_law_form_decisions" model="ir.ui.view">
+        <field name="name">document.law.form.decisions</field>
+        <field name="model">document.law</field>
+        <field name="inherit_id" ref="document_law.view_law_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="before">
+                <group name="law_decisions">
+                    <group string="Bedömning">
+                        <field name="assessment" widget="badge"
+                               decoration-success="assessment == 'relevant'"
+                               decoration-muted="assessment == 'not_relevant'"
+                               decoration-warning="assessment == 'pending'"/>
+                        <field name="change_kind"/>
+                        <field name="assessed_by" invisible="not assessed_by"/>
+                        <field name="assessed_on" invisible="not assessed_on"/>
+                        <field name="assessment_note"
+                               placeholder="Varför bedömdes den så?"
+                               invisible="assessment == 'pending'"/>
+                    </group>
+                    <group string="Kvittering" invisible="assessment != 'relevant'">
+                        <field name="ack_required_role_ids"
+                               widget="many2many_tags"
+                               placeholder="Vilka grupper måste känna till lagen?"/>
+                        <field name="acknowledgement_count"/>
+                        <field name="acknowledgement_stale_count"
+                               decoration-warning="acknowledgement_stale_count &gt; 0"/>
+                        <button name="action_acknowledge_for_employee"
+                                type="object"
+                                string="Registrera kvittering"
+                                class="btn-link"/>
+                        <button name="action_view_acknowledgements"
+                                type="object"
+                                string="Visa alla kvitteringar"
+                                class="btn-link"/>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
 
 </odoo>
