@@ -277,7 +277,7 @@ class DocumentLaw(models.Model):
         _upsert_law), which is how amendments reach already imported acts.
         """
         max_pages = int(self.env.context.get("law_max_pages", 50))
-        companies = self.env["res.company"].search([("law_rss_url", "!=", False)])
+        companies = self.env["res.company"].search([])
 
         for company in companies:
             page = 1
@@ -352,6 +352,15 @@ class DocumentLaw(models.Model):
 
                 page += 1
 
+            source = self.env.ref(
+                "document_law.source_riksdagen", raise_if_not_found=False)
+            if source:
+                source.write({
+                    "last_sync": fields.Datetime.now(),
+                    "last_status": "%s sidor, %s nya" % (
+                        page - 1, len(seen_docs) - new_this_page),
+                    "last_count": len(seen_docs),
+                })
             _logger.info(
                 "document_law: incremental refresh done for %s (%s pages)",
                 company.display_name, page - 1,

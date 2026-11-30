@@ -108,6 +108,8 @@ class DocumentLawSource(models.Model):
 
     last_sync = fields.Datetime(readonly=True)
     last_status = fields.Char(readonly=True)
+    last_count = fields.Integer(
+        readonly=True, help="Documents seen on the last synchronisation.")
     note = fields.Text()
 
     @api.depends("law_ids")

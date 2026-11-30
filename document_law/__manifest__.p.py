@@ -23,7 +23,7 @@
 #
 {
     'name': 'Knowledge: Document Law',
-    'version': '1.0',
+    'version': '1.1',
     'summary': """
         Short (1 phrase/line) summary of the module's purpose, used as
         subtitle on modules listing or apps.odoo.com""",
@@ -35,7 +35,7 @@
     'website': 'https://vertel.se/apps/odoo-knowledge/document_law',
     'images': ['static/description/banner.png'], # 560x280
     'license': 'AGPL-3',
-    'depends': ['mail','document_page','document_ack'],
+    'depends': ['mail','document_page','document_ack','cron_tick'],
      "external_dependencies": {
        "python": ["rss_parser", "xmltodict",],
      },
@@ -51,7 +51,7 @@
         'views/document_law_ack.xml',
         'views/res_company.xml',
         'wizard/law_import_wizard.xml',
-        'data/create_law_records_cron.xml',
+        'data/cron_task_law_refresh.xml',
     ],
     'demo': [],
     'application': False,

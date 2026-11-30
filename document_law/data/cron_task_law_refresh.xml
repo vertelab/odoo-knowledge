@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+
+        <!-- The law refresh as a cron.task, not an ir.cron.
+
+             The engine owns the scheduling: cadence, spread, lock, savepoint
+             and run history. This module only says what to call. That is what
+             makes the run visible — an ir.cron leaves no record of whether it
+             ran, and the previous version of this one silently did nothing for
+             weeks when its RSS window missed.
+
+             cadence daily: the Riksdagen catalogue changes on working days,
+             and the incremental walk stops at the first fully-known page, so
+             a daily run costs one or two requests.
+
+             The old ir.cron is removed in the migration rather than here:
+             deleting a record by xmlid that an installation may already have
+             is what breaks an upgrade. -->
+
+        <record id="cron_task_law_refresh" model="cron.task">
+            <field name="name">Document Law: refresh from Riksdagen</field>
+            <field name="technical_name">document_law_refresh</field>
+            <field name="model_name">document.law</field>
+            <field name="method_name">_create_law_record_cron</field>
+            <field name="cadence">daily</field>
+            <field name="module">document_law</field>
+            <field name="sequence">50</field>
+            <field name="timeout_seconds">600</field>
+        </record>
+
+    </data>
+</odoo>
