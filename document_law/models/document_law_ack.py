@@ -42,8 +42,24 @@ class DocumentLaw(models.Model):
     acknowledgement_ids = fields.One2many(
         "document.acknowledgement", "res_id", string="Acknowledgements",
     )
+    # ── Två tal, inte ett ─────────────────────────────────────────────
+    #
+    # "Utskickade" är hur många som ska kvittera: personerna i de roller som
+    # krävs. "Kvitterade" är hur många som faktiskt läst gällande version.
+    # Skillnaden är det som ska åtgärdas — ett enda antal säger ingenting om
+    # huruvida det är bra eller dåligt.
+
+    acknowledgement_expected_count = fields.Integer(
+        compute="_compute_acknowledgement_stats",
+        help="Personer i de roller som krävs för den här lagen.",
+    )
     acknowledgement_count = fields.Integer(
         compute="_compute_acknowledgement_stats",
+        help="Antal kvitteringar, alla versioner.",
+    )
+    acknowledgement_current_count = fields.Integer(
+        compute="_compute_acknowledgement_stats",
+        help="Personer som kvitterat den version som gäller nu.",
     )
     acknowledgement_stale_count = fields.Integer(
         compute="_compute_acknowledgement_stats",
@@ -54,13 +70,23 @@ class DocumentLaw(models.Model):
         self.ensure_one()
         return self.rss_subtitel or False
 
-    @api.depends("acknowledgement_ids", "acknowledgement_ids.is_stale")
+    @api.depends(
+        "acknowledgement_ids", "acknowledgement_ids.is_stale",
+        "ack_required_role_ids", "assessment",
+    )
     def _compute_acknowledgement_stats(self):
         for rec in self:
             rec.acknowledgement_count = len(rec.acknowledgement_ids)
             rec.acknowledgement_stale_count = len(
                 rec.acknowledgement_ids.filtered("is_stale")
             )
+            if rec.assessment != "relevant":
+                rec.acknowledgement_expected_count = 0
+                rec.acknowledgement_current_count = 0
+                continue
+            coverage = rec._acknowledgement_coverage()
+            rec.acknowledgement_expected_count = len(coverage["required"])
+            rec.acknowledgement_current_count = len(coverage["ok"])
 
     def action_view_acknowledgements(self):
         self.ensure_one()

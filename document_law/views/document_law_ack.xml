@@ -138,6 +138,43 @@
          texten — inte inblandade i flikarna. En lag som inte bedömts ska
          synas innan man läser den, inte efter. -->
 
+    <!-- Kvitteringsräknarna som smartknappar i button_box.
+
+         "Utskickade" är hur många som ska kvittera, "Kvitterade" hur många som
+         läst gällande version. Skillnaden är det som ska åtgärdas — ett enda
+         tal säger ingenting om det är bra eller dåligt. -->
+
+    <record id="view_law_form_ack_buttons" model="ir.ui.view">
+        <field name="name">document.law.form.ack.buttons</field>
+        <field name="model">document.law</field>
+        <field name="inherit_id" ref="document_law.view_law_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_acknowledgements"
+                        type="object"
+                        class="oe_stat_button"
+                        icon="fa-users"
+                        invisible="assessment != 'relevant'">
+                    <div class="o_stat_info">
+                        <span class="o_stat_text">
+                            <field name="acknowledgement_current_count"/> av
+                            <field name="acknowledgement_expected_count"/>
+                        </span>
+                        <span class="o_stat_text">Kvitterade</span>
+                    </div>
+                </button>
+                <button name="action_view_acknowledgements"
+                        type="object"
+                        class="oe_stat_button"
+                        icon="fa-exclamation-triangle"
+                        invisible="acknowledgement_stale_count == 0">
+                    <field name="acknowledgement_stale_count" widget="statinfo"
+                           string="Utdaterade"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+
     <record id="view_law_form_decisions" model="ir.ui.view">
         <field name="name">document.law.form.decisions</field>
         <field name="model">document.law</field>
@@ -161,16 +198,9 @@
                         <field name="ack_required_role_ids"
                                widget="many2many_tags"
                                placeholder="Vilka grupper måste känna till lagen?"/>
-                        <field name="acknowledgement_count"/>
-                        <field name="acknowledgement_stale_count"
-                               decoration-warning="acknowledgement_stale_count &gt; 0"/>
                         <button name="action_acknowledge_for_employee"
                                 type="object"
                                 string="Registrera kvittering"
-                                class="btn-link"/>
-                        <button name="action_view_acknowledgements"
-                                type="object"
-                                string="Visa alla kvitteringar"
                                 class="btn-link"/>
                     </group>
                 </group>
