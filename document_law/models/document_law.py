@@ -39,6 +39,18 @@ class DocumentLaw(models.Model):
     _description = 'Gets the latest laws and changes from a RSS URL'
     _rec_name = "rss_titel"
 
+    # Uniqueness used to rest on a `search(limit=1)` convention in
+    # `_upsert_law`. Three write paths bypassed it and could create a second
+    # row for the same law in the same company — one of them writing the bare
+    # designation "2018:218" instead of "sfs-2018-218", so the duplicate did
+    # not even collide with the imported record. A convention that three
+    # callers miss is not a constraint; this is.
+    _sql_constraints = [
+        ("rss_dok_id_company_uniq",
+         "unique(company_id, rss_dok_id)",
+         "This law is already imported for this company."),
+    ]
+
     creation_date = fields.Date(
         string="Date",
         index=True,
