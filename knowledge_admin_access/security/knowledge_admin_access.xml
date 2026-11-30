@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Vertel AB
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <!-- The knowledge access rules only let a user see a page when the page's
+         groups or users include them. The single rule that grants full access
+         (document_page_access_group.document_page_rule_full_access) belongs to
+         document_page.group_document_manager.
+
+         Making the manager group an IMPLIED group of the Settings group is the
+         part that matters: implied groups propagate at user creation and at
+         every write of groups_id, so an administrator created tomorrow holds
+         the knowledge manager group without anyone remembering to grant it.
+         A hook would only ever have covered the users that existed at install
+         time.
+
+         group_document_manager implies group_document_editor, which implies
+         document_knowledge.group_document_user, so the administrator also gets
+         the read/write/create/unlink access rows on document.page. -->
+    <record id="base.group_system" model="res.groups">
+        <field
+            name="implied_ids"
+            eval="[Command.link(ref('document_page.group_document_manager'))]"
+        />
+    </record>
+
+    <!-- base.user_root is inactive on a normal database, so it is not reached
+         by the group write above in the usual way. Linking it explicitly keeps
+         the superuser covered on the databases where it is used. -->
+    <record id="document_page.group_document_manager" model="res.groups">
+        <field name="users" eval="[Command.link(ref('base.user_root'))]" />
+    </record>
+</odoo>
