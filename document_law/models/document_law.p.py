@@ -267,6 +267,75 @@ class DocumentLaw(models.Model):
             time.sleep(self.env.context.get("law_sleep", 0.2))
         return summary
 
+    # ── Bedömning ─────────────────────────────────────────────────────
+    #
+    # The feed is a change feed: every new or amended act passes through it.
+    # Most of them are irrelevant to a given business. The point of the funnel
+    # is that somebody decides — not that everything is imported and read.
+    #
+    #   new/amended ──▶ assessment ──▶ relevant? ──▶ who must acknowledge
+    #
+    # A law that is assessed as not relevant is kept but not given to anyone.
+    # Keeping it matters: "we looked at this and decided no" is itself a
+    # position a supervisory authority can ask about.
+
+    assessment = fields.Selection(
+        selection=[
+            ("pending", "Ej bedömd"),
+            ("relevant", "Relevant"),
+            ("not_relevant", "Inte relevant"),
+        ],
+        default="pending", required=True, tracking=True, index=True,
+        help="Whether this act concerns us. Every act that passes through the "
+             "feed starts as pending.",
+    )
+    assessed_by = fields.Many2one(
+        "res.users", string="Bedömd av", readonly=True, tracking=True,
+    )
+    assessed_on = fields.Datetime(string="Bedömd", readonly=True, tracking=True)
+    assessment_note = fields.Text(
+        string="Motivering",
+        help="Why it was judged relevant or not. The reasoning is the part "
+             "that is worth anything later.",
+    )
+    change_kind = fields.Selection(
+        selection=[
+            ("new", "Ny lag"),
+            ("amended", "Ändrad"),
+        ],
+        compute="_compute_change_kind", store=True,
+        help="Whether the act arrived as new or as an amendment of one we "
+             "already hold.",
+    )
+
+    def _compute_change_kind(self):
+        for rec in self:
+            # rss_subtitel carries 't.o.m. SFS ...' on an amended act, and is
+            # empty on one that has never been amended.
+            rec.change_kind = "amended" if rec.rss_subtitel else "new"
+
+    def action_assess_relevant(self):
+        """Mark as relevant, and make it available for acknowledgement."""
+        self.write({
+            "assessment": "relevant",
+            "assessed_by": self.env.user.id,
+            "assessed_on": fields.Datetime.now(),
+        })
+
+    def action_assess_not_relevant(self):
+        self.write({
+            "assessment": "not_relevant",
+            "assessed_by": self.env.user.id,
+            "assessed_on": fields.Datetime.now(),
+        })
+
+    def action_reset_assessment(self):
+        self.write({
+            "assessment": "pending",
+            "assessed_by": False,
+            "assessed_on": False,
+        })
+
     source_id = fields.Many2one(
         "document.law.source", string="Source", index=True,
         help="Where the text came from. Decides how the document is "

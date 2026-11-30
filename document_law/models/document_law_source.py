@@ -238,13 +238,17 @@ class DocumentLawSource(models.Model):
         self.ensure_one()
         if self.kind != "sfs":
             return False
+        # sort=publicerad, not datum: the feed is a CHANGE feed. A law that
+        # is amended moves to the top when Riksdagen republishes it, and its
+        # datum stays the original. Sorting on datum would put an amended 2006
+        # act back in 2006 and the change would never be seen.
         return {
             "doktyp": "sfs",
             "dokstat": "gällande sfs",
             "utformat": "json",
             "sz": size,
             "p": page,
-            "sort": "datum",
+            "sort": "publicerad",
             "sortorder": "desc",
         }
 

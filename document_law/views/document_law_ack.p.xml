@@ -1,6 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
+    <!-- Bedömningen är trattens första steg: en lag som passerat flödet ska
+         avgöras, inte antas. Knapparna sitter i formuläret så beslutet tas
+         där lagen läses, inte i en separat lista. -->
+
+    <record id="view_law_form_assessment" model="ir.ui.view">
+        <field name="name">document.law.form.assessment</field>
+        <field name="model">document.law</field>
+        <field name="inherit_id" ref="document_law.view_law_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group string="Bedömning" name="assessment">
+                    <group>
+                        <field name="assessment" widget="badge"
+                               decoration-success="assessment == 'relevant'"
+                               decoration-muted="assessment == 'not_relevant'"
+                               decoration-warning="assessment == 'pending'"/>
+                        <field name="change_kind"/>
+                        <field name="assessed_by"/>
+                        <field name="assessed_on"/>
+                    </group>
+                    <group>
+                        <button name="action_assess_relevant" type="object"
+                                string="Relevant" class="btn-primary"
+                                invisible="assessment == 'relevant'"/>
+                        <button name="action_assess_not_relevant" type="object"
+                                string="Inte relevant"
+                                invisible="assessment == 'not_relevant'"/>
+                        <button name="action_reset_assessment" type="object"
+                                string="Återställ" class="btn-link"
+                                invisible="assessment == 'pending'"/>
+                    </group>
+                </group>
+            </xpath>
+            <xpath expr="//field[@name='assessment']" position="after">
+                <field name="assessment_note"
+                       placeholder="Varför bedömdes den så?"/>
+            </xpath>
+        </field>
+    </record>
+
     <record id="view_law_form_ack" model="ir.ui.view">
         <field name="name">document.law.form.ack</field>
         <field name="model">document.law</field>
@@ -28,5 +68,56 @@
             </xpath>
         </field>
     </record>
+
+    <!-- Tre ingångar till tratten: det som väntar, det som ändrats, det som
+         är relevant men inte kvitterat. -->
+
+    <record id="action_law_assessment_pending" model="ir.actions.act_window">
+        <field name="name">Väntar på bedömning</field>
+        <field name="res_model">document.law</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('assessment','=','pending')]</field>
+        <field name="context">{'search_default_group_change': 1}</field>
+        <field name="help">Lagar som passerat flödet men ännu inte bedömts.</field>
+    </record>
+
+    <record id="action_law_assessment_changed" model="ir.actions.act_window">
+        <field name="name">Ändrade lagar</field>
+        <field name="res_model">document.law</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('assessment','=','relevant'),('change_kind','=','amended')]</field>
+        <field name="help">Relevanta lagar som ändrats sedan de kom in.</field>
+    </record>
+
+    <record id="action_law_assessment_relevant" model="ir.actions.act_window">
+        <field name="name">Relevanta</field>
+        <field name="res_model">document.law</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('assessment','=','relevant')]</field>
+        <field name="help">Lagar bedömda som relevanta — dessa kräver kvittering från rollerna.</field>
+    </record>
+
+    <menuitem id="menu_law_assessment"
+              name="Bevakning"
+              parent="document_page.menu_wiki"
+              sequence="30"/>
+
+    <menuitem id="menu_law_assessment_pending"
+              name="Väntar på bedömning"
+              parent="menu_law_assessment"
+              action="action_law_assessment_pending"
+              sequence="10"/>
+
+    <menuitem id="menu_law_assessment_changed"
+              name="Ändrade"
+              parent="menu_law_assessment"
+              action="action_law_assessment_changed"
+              sequence="20"/>
+
+    <menuitem id="menu_law_assessment_relevant"
+              name="Relevanta"
+              parent="menu_law_assessment"
+              action="action_law_assessment_relevant"
+              sequence="30"/>
 
 </odoo>

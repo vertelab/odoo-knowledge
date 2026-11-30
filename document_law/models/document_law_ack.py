@@ -103,6 +103,13 @@ class DocumentLaw(models.Model):
         informed" is a list, not a number.
         """
         self.ensure_one()
+        if self.assessment != "relevant":
+            empty = self.env["hr.employee"]
+            return {
+                "missing": empty, "stale": empty, "ok": empty,
+                "required": empty,
+            }
+
         employees = self.env["hr.employee"].search([
             ("company_id", "=", self.company_id.id),
         ])
