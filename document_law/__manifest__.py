@@ -23,7 +23,7 @@
 #
 {
     'name': 'Knowledge: Document Law',
-    'version': '2.1',
+    'version': '2.2',
     'summary': """
         Short (1 phrase/line) summary of the module's purpose, used as
         subtitle on modules listing or apps.odoo.com""",
