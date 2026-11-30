@@ -29,5 +29,23 @@
             <field name="timeout_seconds">600</field>
         </record>
 
+        <!-- One-off attribution, kept as a task so it can be run from the UI
+             rather than from a shell. It is idempotent and touches only rows
+             with no source, so leaving it enabled costs nothing.
+
+             cadence month: it does nothing once every law is attributed, and
+             a monthly check catches anything imported by a path that forgot
+             to set the source. -->
+        <record id="cron_task_law_backfill_source" model="cron.task">
+            <field name="name">Document Law: attribute imported laws to a source</field>
+            <field name="technical_name">document_law_backfill_source</field>
+            <field name="model_name">document.law</field>
+            <field name="method_name">_backfill_source</field>
+            <field name="cadence">month</field>
+            <field name="module">document_law</field>
+            <field name="sequence">55</field>
+            <field name="timeout_seconds">300</field>
+        </record>
+
     </data>
 </odoo>

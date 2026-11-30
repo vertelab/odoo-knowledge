@@ -373,6 +373,34 @@ class DocumentLaw(models.Model):
             "document_law: %s polled — %s pages, %s documents, %s new",
             source.name, page, len(seen_docs), new_count)
 
+    def _backfill_source(self):
+        """Set the source on laws imported before the source model existed.
+
+        No HTTP: every record carries rss_dok_id in the form sfs-ÅÅÅÅ-NNN,
+        which means it came from Riksdagen. The source is known from the id,
+        not from a request.
+
+        Idempotent — only rows with no source are touched. Returns a summary so
+        a caller can report what happened.
+        """
+        riksdagen = self.env.ref(
+            "document_law.source_riksdagen", raise_if_not_found=False)
+        if not riksdagen:
+            return {"attributed": 0, "unknown": 0}
+
+        without = self.search([("source_id", "=", False)])
+        sfs = without.filtered(
+            lambda r: (r.rss_dok_id or "").startswith("sfs-"))
+        unknown = without - sfs
+
+        if sfs:
+            sfs.write({"source_id": riksdagen.id})
+
+        _logger.info(
+            "document_law: attributed %s laws to %s, %s unrecognised",
+            len(sfs), riksdagen.name, len(unknown))
+        return {"attributed": len(sfs), "unknown": len(unknown)}
+
     def action_import_law(self):
         """Refresh the selected laws from Riksdagen."""
         for record in self:
