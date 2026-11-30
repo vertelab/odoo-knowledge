@@ -1,3 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 document_law.access_document_law,access_document_law,document_law.model_document_law,base.group_user,1,1,1,1
 document_law.access_law_import_wizard,access_law_import_wizard,document_law.model_document_law_import_wizard,base.group_user,1,1,1,1
+document_law.access_document_law_source,access_document_law_source,document_law.model_document_law_source,base.group_user,1,0,0,0
+document_law.access_document_law_source_admin,access_document_law_source_admin,document_law.model_document_law_source,base.group_system,1,1,1,1

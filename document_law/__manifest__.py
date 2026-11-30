@@ -23,7 +23,7 @@
 #
 {
     'name': 'Knowledge: Document Law',
-    'version': '18.0.1.1.0',
+    'version': '1.0',
     'summary': """
         Short (1 phrase/line) summary of the module's purpose, used as
         subtitle on modules listing or apps.odoo.com""",
@@ -42,6 +42,7 @@
     'data': [
         'security/ir.model.access.csv',
         "security/security.xml",
+        'data/document_law_source.xml',
         'views/document_law.xml',
         'views/document_law_ack.xml',
         'views/res_company.xml',

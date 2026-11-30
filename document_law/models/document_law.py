@@ -39,18 +39,6 @@ class DocumentLaw(models.Model):
     _description = 'Gets the latest laws and changes from a RSS URL'
     _rec_name = "rss_titel"
 
-    # Uniqueness used to rest on a `search(limit=1)` convention in
-    # `_upsert_law`. Three write paths bypassed it and could create a second
-    # row for the same law in the same company — one of them writing the bare
-    # designation "2018:218" instead of "sfs-2018-218", so the duplicate did
-    # not even collide with the imported record. A convention that three
-    # callers miss is not a constraint; this is.
-    _sql_constraints = [
-        ("rss_dok_id_company_uniq",
-         "unique(company_id, rss_dok_id)",
-         "This law is already imported for this company."),
-    ]
-
     creation_date = fields.Date(
         string="Date",
         index=True,
@@ -149,9 +137,22 @@ class DocumentLaw(models.Model):
         return values
 
     def _fetch_law_xml(self, doc_id, timeout=30):
-        """Fetch the XML for one sfs-<year>-<number> document id."""
+        """Fetch the document behind a document id.
+
+        The id is the Riksdagen form (sfs-2006-804); the source decides the
+        address. Kept as one method so the two callers do not each need to
+        know about sources.
+        """
+        source = self.env.ref(
+            "document_law.source_riksdagen", raise_if_not_found=False)
+        url = False
+        if source:
+            designation = _doc_id_to_sfs(doc_id)
+            url = source._url_for(designation) if designation else False
+        if not url:
+            url = f"{RIKSDAGEN_DOC}{doc_id}.xml"
         try:
-            response = requests.get(f"{RIKSDAGEN_DOC}{doc_id}.xml", timeout=timeout)
+            response = requests.get(url, timeout=timeout)
             if response.status_code != 200 or not response.text.strip():
                 _logger.warning(
                     "document_law: no XML for %s (HTTP %s)", doc_id, response.status_code
@@ -260,6 +261,12 @@ class DocumentLaw(models.Model):
                 summary["failed"].append(beteckning)
             time.sleep(self.env.context.get("law_sleep", 0.2))
         return summary
+
+    source_id = fields.Many2one(
+        "document.law.source", string="Source", index=True,
+        help="Where the text came from. Decides how the document is "
+             "addressed and what format it arrives in.",
+    )
 
     def _create_law_record_cron(self):
         """Daily incremental refresh.

@@ -46,6 +46,7 @@
         'security/ir.model.access.csv',
         # #endif
         "security/security.xml",
+        'data/document_law_source.xml',
         'views/document_law.xml',
         'views/document_law_ack.xml',
         'views/res_company.xml',
