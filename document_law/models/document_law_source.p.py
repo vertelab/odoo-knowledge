@@ -106,6 +106,26 @@ class DocumentLawSource(models.Model):
     )
     law_count = fields.Integer(compute="_compute_law_count")
 
+    # ── Subscription ──────────────────────────────────────────────────
+    #
+    # The feed a source is polled through. Before this the address lived on
+    # res.company as a single field, so a company could subscribe to exactly
+    # one publisher and there was no way to tell which one had been read.
+
+    feed_url = fields.Char(
+        help="The list feed this source is polled through, e.g. Riksdagen's "
+             "dokumentlista. Distinct from url_template, which addresses a "
+             "single document.",
+    )
+    poll_enabled = fields.Boolean(
+        default=True,
+        help="Whether the refresh task should poll this source.",
+    )
+    poll_interval_hours = fields.Integer(
+        default=24,
+        help="Minimum hours between two polls of this source.",
+    )
+
     last_sync = fields.Datetime(readonly=True)
     last_status = fields.Char(readonly=True)
     last_count = fields.Integer(
@@ -192,6 +212,21 @@ class DocumentLawSource(models.Model):
                 raise ValidationError(_(
                     "A Swedish source needs {year} and {number} in its URL "
                     "template."))
+
+    def _is_due_for_poll(self):
+        """Whether enough time has passed since the last poll.
+
+        The refresh task runs daily; this decides which sources it actually
+        polls. A source with no last_sync is always due — that is the first
+        run, and skipping it would mean never starting.
+        """
+        self.ensure_one()
+        if not self.poll_enabled or not self.feed_url:
+            return False
+        if not self.last_sync:
+            return True
+        elapsed = fields.Datetime.now() - self.last_sync
+        return elapsed.total_seconds() >= self.poll_interval_hours * 3600
 
     # ── Resolution by designation ─────────────────────────────────────
 

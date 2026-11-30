@@ -279,6 +279,19 @@ class DocumentLaw(models.Model):
         max_pages = int(self.env.context.get("law_max_pages", 50))
         companies = self.env["res.company"].search([])
 
+        # Which sources are due for a poll. A source that is not enabled, or
+        # was polled within its interval, is skipped — polling is a property
+        # of the source now, not of the company.
+        Source = self.env["document.law.source"]
+        due_sources = Source.search([
+            ("poll_enabled", "=", True),
+            ("feed_url", "!=", False),
+        ]).filtered(lambda s: s._is_due_for_poll())
+
+        if not due_sources:
+            _logger.info("document_law: no source is due for a poll")
+            return
+
         for company in companies:
             page = 1
             new_this_page = 0
@@ -352,13 +365,11 @@ class DocumentLaw(models.Model):
 
                 page += 1
 
-            source = self.env.ref(
-                "document_law.source_riksdagen", raise_if_not_found=False)
-            if source:
+            for source in due_sources:
                 source.write({
                     "last_sync": fields.Datetime.now(),
-                    "last_status": "%s sidor, %s nya" % (
-                        page - 1, len(seen_docs) - new_this_page),
+                    "last_status": "%s sidor, %s dokument" % (
+                        page - 1, len(seen_docs)),
                     "last_count": len(seen_docs),
                 })
             _logger.info(

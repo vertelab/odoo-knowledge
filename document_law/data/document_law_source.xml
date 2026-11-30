@@ -14,6 +14,7 @@
             <field name="sequence">10</field>
             <field name="url_template">https://data.riksdagen.se/dokument/sfs-{year}-{number}.xml</field>
             <field name="format">xml</field>
+            <field name="feed_url">https://data.riksdagen.se/dokumentlista/?doktyp=sfs&amp;dokstat=g%C3%A4llande%20sfs&amp;utformat=json&amp;sort=datum&amp;sortorder=desc</field>
             <field name="publisher">Regeringskansliet</field>
             <field name="publication_ref">Svensk författningssamling</field>
             <field name="note">Open data, dokument-id utan nollutfyllnad: sfs-2006-804, inte sfs-2006-0804. Beteckningen 1982:80 ger sfs-1982-80, som inte finns — arbetstidslagen är 1982:673.</field>
