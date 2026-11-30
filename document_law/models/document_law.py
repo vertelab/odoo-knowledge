@@ -314,6 +314,26 @@ class DocumentLaw(models.Model):
             # empty on one that has never been amended.
             rec.change_kind = "amended" if rec.rss_subtitel else "new"
 
+    def _assess(self, value):
+        """Set the assessment on every selected law.
+
+        Bulk, because 263 acts are not judged one form at a time. The note is
+        not set here — it belongs to the individual case, and a bulk decision
+        has no single reason worth recording.
+        """
+        self.write({
+            "assessment": value,
+            "assessed_by": self.env.user.id,
+            "assessed_on": fields.Datetime.now(),
+        })
+        return True
+
+    def action_bulk_assess_relevant(self):
+        return self._assess("relevant")
+
+    def action_bulk_assess_not_relevant(self):
+        return self._assess("not_relevant")
+
     def action_assess_relevant(self):
         """Mark as relevant, and make it available for acknowledgement."""
         self.write({

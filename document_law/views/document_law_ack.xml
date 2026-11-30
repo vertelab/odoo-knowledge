@@ -5,6 +5,56 @@
          avgöras, inte antas. Knapparna sitter i formuläret så beslutet tas
          där lagen läses, inte i en separat lista. -->
 
+    <!-- Bedömning i listan: 263 lagar bedöms inte en och en i ett formulär.
+         Kolumnen är redigerbar, och de tre åtgärderna arbetar på markeringen.
+         Motiveringen kräver formuläret — den är ett medvetet undantag, för
+         det är den som är värd något i efterhand. -->
+
+    <record id="view_law_list_assessment" model="ir.ui.view">
+        <field name="name">document.law.list.assessment</field>
+        <field name="model">document.law</field>
+        <field name="inherit_id" ref="document_law.view_law_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="inside">
+                <field name="assessment" widget="badge"
+                       decoration-success="assessment == 'relevant'"
+                       decoration-muted="assessment == 'not_relevant'"
+                       decoration-warning="assessment == 'pending'"
+                       optional="show"/>
+                <field name="change_kind" optional="show"/>
+                <field name="assessed_by" optional="hide"/>
+                <field name="assessed_on" optional="hide"/>
+            </xpath>
+
+        </field>
+    </record>
+
+    <record id="view_law_search_assessment" model="ir.ui.view">
+        <field name="name">document.law.search.assessment</field>
+        <field name="model">document.law</field>
+        <field name="inherit_id" ref="document_law.view_law_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter name="assess_pending" string="Ej bedömda"
+                        domain="[('assessment','=','pending')]"/>
+                <filter name="assess_relevant" string="Relevanta"
+                        domain="[('assessment','=','relevant')]"/>
+                <filter name="assess_not_relevant" string="Inte relevanta"
+                        domain="[('assessment','=','not_relevant')]"/>
+                <separator/>
+                <filter name="change_amended" string="Ändrade"
+                        domain="[('change_kind','=','amended')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_assessment" string="Bedömning"
+                            context="{'group_by': 'assessment'}"/>
+                    <filter name="group_source" string="Källa"
+                            context="{'group_by': 'source_id'}"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
     <record id="view_law_form_assessment" model="ir.ui.view">
         <field name="name">document.law.form.assessment</field>
         <field name="model">document.law</field>
@@ -67,6 +117,36 @@
                 </group>
             </xpath>
         </field>
+    </record>
+
+    <!-- Massbedömning via Åtgärd-menyn i listan. Det är den enda form som
+         fungerar utan egen JS: markera rader, välj åtgärd. -->
+
+    <record id="action_bulk_assess_relevant" model="ir.actions.server">
+        <field name="name">Bedöm som relevant</field>
+        <field name="model_id" ref="document_law.model_document_law"/>
+        <field name="binding_model_id" ref="document_law.model_document_law"/>
+        <field name="binding_view_types">list</field>
+        <field name="state">code</field>
+        <field name="code">records.action_bulk_assess_relevant()</field>
+    </record>
+
+    <record id="action_bulk_assess_not_relevant" model="ir.actions.server">
+        <field name="name">Bedöm som inte relevant</field>
+        <field name="model_id" ref="document_law.model_document_law"/>
+        <field name="binding_model_id" ref="document_law.model_document_law"/>
+        <field name="binding_view_types">list</field>
+        <field name="state">code</field>
+        <field name="code">records.action_bulk_assess_not_relevant()</field>
+    </record>
+
+    <record id="action_bulk_reset_assessment" model="ir.actions.server">
+        <field name="name">Återställ bedömning</field>
+        <field name="model_id" ref="document_law.model_document_law"/>
+        <field name="binding_model_id" ref="document_law.model_document_law"/>
+        <field name="binding_view_types">list</field>
+        <field name="state">code</field>
+        <field name="code">records.action_reset_assessment()</field>
     </record>
 
     <!-- Tre ingångar till tratten: det som väntar, det som ändrats, det som
