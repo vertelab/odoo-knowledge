@@ -192,7 +192,12 @@ class DocumentLaw(models.Model):
             limit=1,
         )
         if existing:
-            if force or existing.rss_subtitel != values.get("rss_subtitel"):
+            changed = force or existing.rss_subtitel != values.get("rss_subtitel")
+            # A law imported before the source model existed has no source;
+            # fill it on the next pass rather than leaving it unattributed.
+            if not existing.source_id and values.get("source_id"):
+                changed = True
+            if changed:
                 existing.write(values)
                 return "updated"
             return "skipped"
@@ -269,20 +274,19 @@ class DocumentLaw(models.Model):
     )
 
     def _create_law_record_cron(self):
-        """Daily incremental refresh.
+        """Poll every source that is due.
 
-        Walks the Riksdagen documentlist newest-first and stops as soon as a
-        whole page is already known, so a normal day costs 1-2 requests. Any
-        known law whose subtitel changed is updated in place (see
+        Walks each feed newest-first and stops as soon as a whole page is
+        already known, so a normal day costs one or two requests per source.
+        A known law whose subtitel changed is updated in place (see
         _upsert_law), which is how amendments reach already imported acts.
+
+        The feed parameters and the envelope belong to the source, not here:
+        adding a second feed should not mean editing this loop.
         """
         max_pages = int(self.env.context.get("law_max_pages", 50))
-        companies = self.env["res.company"].search([])
-
-        # Which sources are due for a poll. A source that is not enabled, or
-        # was polled within its interval, is skipped — polling is a property
-        # of the source now, not of the company.
         Source = self.env["document.law.source"]
+
         due_sources = Source.search([
             ("poll_enabled", "=", True),
             ("feed_url", "!=", False),
@@ -292,90 +296,82 @@ class DocumentLaw(models.Model):
             _logger.info("document_law: no source is due for a poll")
             return
 
-        for company in companies:
-            page = 1
+        for source in due_sources:
+            self._poll_source(source, max_pages)
+
+    def _poll_source(self, source, max_pages=50):
+        """One source, page by page, until caught up."""
+        company = self.env.company
+        page = 1
+        seen_docs = set()
+        new_count = 0
+
+        while page <= max_pages:
+            params = source._feed_params(page=page)
+            if not params:
+                _logger.info(
+                    "document_law: %s has no feed parameters, skipped",
+                    source.name)
+                return
+
+            try:
+                response = requests.get(
+                    source.feed_url, params=params, timeout=30)
+                payload = response.json()
+            except (requests.RequestException, ValueError) as error:
+                _logger.warning(
+                    "document_law: page %s failed for %s: %s",
+                    page, source.name, error)
+                source._mark_poll_failed(str(error)[:200])
+                return
+
+            docs = source._parse_feed_page(payload)
+            if not docs:
+                break
+
             new_this_page = 0
-            seen_docs = set()
-            stop = False
+            for doc in docs:
+                doc_id = doc.get("dok_id")
+                if not doc_id or doc_id in seen_docs:
+                    continue
+                seen_docs.add(doc_id)
 
-            while page <= max_pages and not stop:
-                params = {
-                    "doktyp": "sfs",
-                    "dokstat": "gällande sfs",
-                    "utformat": "json",
-                    "sz": 100,
-                    "p": page,
-                    "sort": "datum",
-                    "sortorder": "desc",
-                }
-                try:
-                    response = requests.get(
-                        RIKSDAGEN_API, params=params, timeout=30
-                    )
-                    payload = response.json()
-                except (requests.RequestException, ValueError) as error:
-                    _logger.warning(
-                        "document_law: page %s failed for %s: %s",
-                        page, company.display_name, error,
-                    )
-                    break
+                record = self.search([
+                    ("company_id", "=", company.id),
+                    ("rss_dok_id", "=", doc_id),
+                ], limit=1)
 
-                container = payload.get("dokumentlista") or {}
-                docs = container.get("dokument") or []
-                if isinstance(docs, dict):
-                    docs = [docs]
-                if not docs:
-                    break
+                needs_fetch = not record
+                if record and doc.get("titel") \
+                        and record.rss_titel != doc.get("titel"):
+                    needs_fetch = True
+                # A law imported before the source model existed has none.
+                # Fetching it again is cheap and attributes it; without this
+                # the first page never reaches _upsert_law and the gap stays.
+                if record and not record.source_id:
+                    needs_fetch = True
+                if not needs_fetch:
+                    continue
 
-                for doc in docs:
-                    doc_id = doc.get("dok_id")
-                    if not doc_id or doc_id in seen_docs:
-                        continue
-                    seen_docs.add(doc_id)
+                xml_text = self._fetch_law_xml(doc_id)
+                values = self._law_values_from_xml(xml_text) if xml_text else False
+                if values and not values.get("source_id"):
+                    values["source_id"] = source.id
+                result = self._upsert_law(doc_id, values, company)
+                if result == "created":
+                    new_this_page += 1
+                    new_count += 1
+                time.sleep(self.env.context.get("law_sleep", 0.2))
 
-                    known = self.search_count(
-                        [("company_id", "=", company.id), ("rss_dok_id", "=", doc_id)]
-                    )
-                    if known:
-                        new_this_page += 0
-                    else:
-                        new_this_page += 1
+            # A full page with nothing new means we have caught up.
+            if new_this_page == 0:
+                break
+            page += 1
 
-                    # Only fetch XML for unknown, or for known-but-newly-
-                    # published (subtitle is the version marker).
-                    needs_fetch = not known
-                    if not needs_fetch:
-                        record = self.search(
-                            [("company_id", "=", company.id),
-                             ("rss_dok_id", "=", doc_id)], limit=1)
-                        if record and doc.get("titel") and record.rss_titel != doc.get("titel"):
-                            needs_fetch = True
-                    if not needs_fetch:
-                        continue
-
-                    xml_text = self._fetch_law_xml(doc_id)
-                    values = self._law_values_from_xml(xml_text) if xml_text else False
-                    self._upsert_law(doc_id, values, company)
-                    time.sleep(self.env.context.get("law_sleep", 0.2))
-
-                # A full page with nothing unknown means we have caught up
-                # with what the feed would have shown us and beyond.
-                if new_this_page == 0:
-                    stop = True
-
-                page += 1
-
-            for source in due_sources:
-                source.write({
-                    "last_sync": fields.Datetime.now(),
-                    "last_status": "%s sidor, %s dokument" % (
-                        page - 1, len(seen_docs)),
-                    "last_count": len(seen_docs),
-                })
-            _logger.info(
-                "document_law: incremental refresh done for %s (%s pages)",
-                company.display_name, page - 1,
-            )
+        source._mark_polled(page, len(seen_docs))
+        _logger.info(
+            "document_law: %s polled — %s pages, %s documents, %s new",
+            source.name, page, len(seen_docs), new_count)
 
     def action_import_law(self):
         """Refresh the selected laws from Riksdagen."""

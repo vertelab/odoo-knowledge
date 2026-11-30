@@ -23,7 +23,7 @@
 #
 {
     'name': 'Knowledge: Document Law',
-    'version': '1.2',
+    'version': '2.0',
     'summary': """
         Short (1 phrase/line) summary of the module's purpose, used as
         subtitle on modules listing or apps.odoo.com""",
@@ -49,7 +49,7 @@
         'data/document_law_source.xml',
         'views/document_law.xml',
         'views/document_law_ack.xml',
-        'views/res_company.xml',
+        'views/document_law_source.xml',
         'wizard/law_import_wizard.xml',
         'data/cron_task_law_refresh.xml',
     ],

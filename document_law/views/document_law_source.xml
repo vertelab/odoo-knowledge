@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_document_law_source_list" model="ir.ui.view">
+        <field name="name">document.law.source.list</field>
+        <field name="model">document.law.source</field>
+        <field name="arch" type="xml">
+            <list string="Källor" editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="kind"/>
+                <field name="format" optional="show"/>
+                <field name="poll_enabled" widget="boolean_toggle" optional="show"/>
+                <field name="last_sync" optional="show"/>
+                <field name="last_count" optional="hide"/>
+                <field name="law_count" optional="show"/>
+                <field name="active" widget="boolean_toggle" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_document_law_source_form" model="ir.ui.view">
+        <field name="name">document.law.source.form</field>
+        <field name="model">document.law.source</field>
+        <field name="arch" type="xml">
+            <form string="Källa">
+                <sheet>
+                    <widget name="web_ribbon" title="Arkiverad"
+                            bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="t.ex. Riksdagen"/></h1>
+                    </div>
+                    <group>
+                        <group string="Slag">
+                            <field name="kind"/>
+                            <field name="format"/>
+                            <field name="sequence"/>
+                            <field name="active"/>
+                        </group>
+                        <group string="Utgivare">
+                            <field name="publisher"/>
+                            <field name="publication_ref"/>
+                            <field name="language"/>
+                        </group>
+                    </group>
+                    <group string="Adress">
+                        <field name="url_template" widget="text"
+                               placeholder="https://.../{year}-{number}.xml"/>
+                        <field name="feed_url" widget="text"
+                               placeholder="Listflödet som pollas, om källan har ett"/>
+                    </group>
+                    <group string="Prenumeration">
+                        <group>
+                            <field name="poll_enabled"/>
+                            <field name="poll_interval_hours"
+                                   invisible="not poll_enabled"/>
+                        </group>
+                        <group>
+                            <field name="last_sync"/>
+                            <field name="last_count"/>
+                            <field name="last_status"/>
+                        </group>
+                    </group>
+                    <group string="Anteckning">
+                        <field name="note" nolabel="1" colspan="2"/>
+                    </group>
+                    <group string="Lagar" invisible="not law_count">
+                        <button name="action_view_laws" type="object"
+                                class="btn-link"
+                                string="Visa lagar från denna källa"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_document_law_source_search" model="ir.ui.view">
+        <field name="name">document.law.source.search</field>
+        <field name="model">document.law.source</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="publisher"/>
+                <filter name="polling" string="Prenumererar"
+                        domain="[('poll_enabled','=',True),('feed_url','!=',False)]"/>
+                <filter name="archived" string="Arkiverade"
+                        domain="[('active','=',False)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_kind" string="Slag"
+                            context="{'group_by': 'kind'}"/>
+                    <filter name="group_format" string="Format"
+                            context="{'group_by': 'format'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_document_law_source" model="ir.actions.act_window">
+        <field name="name">Källor</field>
+        <field name="res_model">document.law.source</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_document_law_source_search"/>
+        <field name="help">En källa är en utgivare plus ett sätt att adressera dess dokument. Adressen avgör var en lag hämtas — Riksdagen för SFS, Arbetsmiljöverket för AFS, EUR-Lex för EU-rätt.</field>
+    </record>
+
+    <menuitem id="menu_document_law_source"
+              name="Källor"
+              parent="document_page.menu_wiki"
+              action="action_document_law_source"
+              sequence="25"/>
+
+</odoo>

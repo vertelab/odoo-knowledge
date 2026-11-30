@@ -137,6 +137,18 @@ class DocumentLawSource(models.Model):
         for source in self:
             source.law_count = len(source.law_ids)
 
+    def action_view_laws(self):
+        """The laws fetched from this source."""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": "Lagar — %s" % self.name,
+            "res_model": "document.law",
+            "view_mode": "list,form",
+            "domain": [("source_id", "=", self.id)],
+            "context": {"default_source_id": self.id},
+        }
+
     # ── Addressing ────────────────────────────────────────────────────
 
     # Agency designations carry their own prefix: 'AFS 2023:3', 'BFS 2025:11',
@@ -212,6 +224,60 @@ class DocumentLawSource(models.Model):
                 raise ValidationError(_(
                     "A Swedish source needs {year} and {number} in its URL "
                     "template."))
+
+    # ── Polling ───────────────────────────────────────────────────────
+
+    def _feed_params(self, page=1, size=100):
+        """Query parameters for one page of the feed.
+
+        Riksdagen's dokumentlista is the only feed we poll today, and its
+        parameters are not guessable — doktyp, dokstat, sz, p, sort. Keeping
+        them here rather than in the caller means a second feed can be added
+        without touching the refresh loop.
+        """
+        self.ensure_one()
+        if self.kind != "sfs":
+            return False
+        return {
+            "doktyp": "sfs",
+            "dokstat": "gällande sfs",
+            "utformat": "json",
+            "sz": size,
+            "p": page,
+            "sort": "datum",
+            "sortorder": "desc",
+        }
+
+    def _parse_feed_page(self, payload):
+        """The document list out of one feed response.
+
+        Returns a list of dicts with dok_id and titel, or an empty list. Each
+        feed has its own envelope; this is where that is absorbed.
+        """
+        self.ensure_one()
+        if not isinstance(payload, dict):
+            return []
+        container = payload.get("dokumentlista") or {}
+        docs = container.get("dokument") or []
+        if isinstance(docs, dict):
+            docs = [docs]
+        return docs
+
+    def _mark_polled(self, pages, count, status=None):
+        """Record that a poll happened, whatever it produced."""
+        self.ensure_one()
+        self.write({
+            "last_sync": fields.Datetime.now(),
+            "last_count": count,
+            "last_status": status or "%s sidor, %s dokument" % (pages, count),
+        })
+
+    def _mark_poll_failed(self, reason):
+        self.ensure_one()
+        self.write({
+            "last_sync": fields.Datetime.now(),
+            "last_status": "fel: %s" % reason,
+        })
 
     def _is_due_for_poll(self):
         """Whether enough time has passed since the last poll.

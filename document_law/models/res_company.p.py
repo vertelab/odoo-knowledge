@@ -1,12 +1,18 @@
 import logging
 
-from odoo import models, fields, api
+from odoo import models
 
 _logger = logging.getLogger(__name__)
 
 
 class Company(models.Model):
-    _inherit = 'res.company'
-    _description = 'Adds a RSS URL field to the res.company model'
+    """No subscription field here any more.
 
-    law_rss_url = fields.Char(string="RSS_URL", default="https://data.riksdagen.se/dokumentlista/?doktyp=sfs&dokstat=g%C3%A4llande sfs&del=global&utformat=rss&sort=datum&sortorder=desc")
+    law_rss_url lived here as a single feed per company. The subscription now
+    belongs to document.law.source, which allows several publishers and keeps
+    last_sync per source. The model is kept so the module still has something
+    to load and an installation that upgrades finds the class it expects; the
+    field is gone.
+    """
+
+    _inherit = 'res.company'
