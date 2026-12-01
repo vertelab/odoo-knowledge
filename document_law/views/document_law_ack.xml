@@ -183,10 +183,11 @@
             <xpath expr="//notebook" position="before">
                 <group name="law_decisions">
                     <group string="Bedömning">
-                        <field name="assessment" widget="badge"
-                               decoration-success="assessment == 'relevant'"
-                               decoration-muted="assessment == 'not_relevant'"
-                               decoration-warning="assessment == 'pending'"/>
+                        <!-- badge_selection, inte badge: badge är en
+                             visningswidget och går inte att klicka i, hur
+                             redigerbart fältet än är i modellen. -->
+                        <field name="assessment" widget="badge_selection"
+                               options="{'size': 'md'}"/>
                         <field name="change_kind"/>
                         <field name="assessed_by" invisible="not assessed_by"/>
                         <field name="assessed_on" invisible="not assessed_on"/>
