@@ -39,9 +39,24 @@ class DocumentLaw(models.Model):
              "the coverage query: everyone in these groups should have a "
              "current acknowledgement.",
     )
+    # Reference kan inte vara inverse för en One2many — fältet lagrar
+    # "model,id" som en sträng, och ORM:en kräver en kolumn som pekar tillbaka.
+    # En compute med search gör samma sak och tål att målet raderas.
     acknowledgement_ids = fields.One2many(
-        "document.acknowledgement", "res_id", string="Acknowledgements",
+        "document.acknowledgement", string="Acknowledgements",
+        compute="_compute_acknowledgement_ids",
+        search="_search_acknowledgement_ids",
     )
+
+    def _compute_acknowledgement_ids(self):
+        for rec in self:
+            rec.acknowledgement_ids = self.env["document.acknowledgement"].search([
+                ("source", "=", "document.law,%s" % rec.id),
+            ])
+
+    def _search_acknowledgement_ids(self, operator, value):
+        return [("source", "=", "document.law,%s" % value)]
+
     # ── Två tal, inte ett ─────────────────────────────────────────────
     #
     # "Utskickade" är hur många som ska kvittera: personerna i de roller som
@@ -95,16 +110,46 @@ class DocumentLaw(models.Model):
             "name": self.rss_beteckning or self.rss_titel,
             "res_model": "document.acknowledgement",
             "view_mode": "list,form",
-            "domain": [
-                ("res_model", "=", "document.law"),
-                ("res_id", "=", self.id),
-            ],
+            "domain": [("source", "=", "document.law,%s" % self.id)],
             "context": {
-                "default_res_model": "document.law",
-                "default_res_id": self.id,
-                "default_res_name": self.display_name,
+                "default_source": "document.law,%s" % self.id,
             },
         }
+
+    def action_send_acknowledgements(self):
+        """Skicka ut kvitteringar till alla i de roller som krävs.
+
+        Idempotent: en post skapas bara om personen inte redan har en för
+        den här lagen. Att köra igen gör ingenting — vilket är hela poängen,
+        eftersom knappen kommer att tryckas på av misstag och av flera.
+
+        Poster skapas som "pending" utan version: ingen har läst något än, och
+        en version kopierad nu vore ett påstående om en läsning som inte skett.
+        """
+        self.ensure_one()
+        if self.assessment != "relevant":
+            return False
+        if not self.ack_required_role_ids:
+            return False
+
+        employees = self.env["hr.employee"].search([
+            ("company_id", "=", self.company_id.id),
+            ("ack_role_ids", "in", self.ack_required_role_ids.ids),
+        ])
+        if not employees:
+            return False
+
+        existing = self.acknowledgement_ids.mapped("employee_id")
+        to_create = employees - existing
+        if not to_create:
+            return False
+
+        self.env["document.acknowledgement"].create([{
+            "employee_id": employee.id,
+            "source": "document.law,%s" % self.id,
+            "state": "pending",
+        } for employee in to_create])
+        return True
 
     def action_acknowledge_for_employee(self):
         """Open a prefilled acknowledgement form for this law."""
@@ -116,9 +161,7 @@ class DocumentLaw(models.Model):
             "view_mode": "form",
             "target": "new",
             "context": {
-                "default_res_model": "document.law",
-                "default_res_id": self.id,
-                "default_res_name": self.display_name,
+                "default_source": "document.law,%s" % self.id,
             },
         }
 
@@ -154,9 +197,10 @@ class DocumentLaw(models.Model):
         ok = self.env["hr.employee"]
         for employee in employees:
             own = by_employee.get(employee.id, [])
-            if not own:
+            done = [a for a in own if a.state == "done"]
+            if not done:
                 missing |= employee
-            elif any(a.version == current for a in own):
+            elif any(a.version == current for a in done):
                 ok |= employee
             else:
                 stale |= employee

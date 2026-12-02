@@ -206,9 +206,14 @@
                         <field name="ack_required_role_ids"
                                widget="many2many_tags"
                                placeholder="Vilka grupper måste känna till lagen?"/>
+                        <button name="action_send_acknowledgements"
+                                type="object"
+                                string="Skicka ut kvitteringar"
+                                class="btn-primary"
+                                invisible="acknowledgement_expected_count == acknowledgement_count"/>
                         <button name="action_acknowledge_for_employee"
                                 type="object"
-                                string="Registrera kvittering"
+                                string="Lägg till enskild"
                                 class="btn-link"/>
                     </group>
                 </group>
