@@ -132,10 +132,8 @@ class DocumentLaw(models.Model):
         if not self.ack_required_role_ids:
             return False
 
-        employees = self.env["hr.employee"].search([
-            ("company_id", "=", self.company_id.id),
-            ("ack_role_ids", "in", self.ack_required_role_ids.ids),
-        ])
+        employees = self.env["document.ack.role"]._employees_for_roles(
+            self.ack_required_role_ids, self.company_id)
         if not employees:
             return False
 
@@ -179,13 +177,8 @@ class DocumentLaw(models.Model):
                 "required": empty,
             }
 
-        employees = self.env["hr.employee"].search([
-            ("company_id", "=", self.company_id.id),
-        ])
-        if self.ack_required_role_ids:
-            employees = employees.filtered(
-                lambda e: e.ack_role_ids & self.ack_required_role_ids
-            )
+        employees = self.env["document.ack.role"]._employees_for_roles(
+            self.ack_required_role_ids, self.company_id)
 
         current = self._ack_version_label()
         by_employee = {}
