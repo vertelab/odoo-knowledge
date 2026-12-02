@@ -183,10 +183,17 @@
             <xpath expr="//notebook" position="before">
                 <group name="law_decisions">
                     <group string="Bedömning">
-                        <!-- badge_selection, inte badge: badge är en
+                        <!-- selection_badge, inte badge: badge är en
                              visningswidget och går inte att klicka i, hur
-                             redigerbart fältet än är i modellen. -->
-                        <field name="assessment" widget="badge_selection"
+                             redigerbart fältet än är i modellen.
+
+                             Namnet är registrerat som "selection_badge" i
+                             web/static/src/views/fields/badge_selection/ —
+                             filnamnet och widgetnamnet är inte samma sak. Ett
+                             okänt widgetnamn faller tyst tillbaka på
+                             standardwidgeten, vilket är varför det såg ut som
+                             ingenting hände. -->
+                        <field name="assessment" widget="selection_badge"
                                options="{'size': 'md'}"/>
                         <field name="change_kind"/>
                         <field name="assessed_by" invisible="not assessed_by"/>
