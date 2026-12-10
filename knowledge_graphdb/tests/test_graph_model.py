@@ -89,6 +89,8 @@ class TestGraphModel(common.TransactionCase):
             'name': 'Demo Graph User',
             'login': 'demographuser',
             'groups_id': [(4, internal_group.id)],
+            'company_id': self.env.company.id,
+            'company_ids': [(6, 0, [self.env.company.id])],
         })
         self.ModelConfig.sudo().create({
             'model_id': self.partner_model.id,
@@ -149,6 +151,8 @@ class TestGraphModel(common.TransactionCase):
         new_user = self.env['res.users'].create({
             'name': 'Topic Test User',
             'login': 'topictest',
+            'company_id': self.env.company.id,
+            'company_ids': [(6, 0, [self.env.company.id])],
         })
         self.assertTrue(new_user.graph_topic)
         self.assertIn('topictest', new_user.graph_topic)

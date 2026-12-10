@@ -650,11 +650,15 @@ class TestPerUserBoundary(TransactionCase):
             'name': 'Sync A', 'login': 'sync_a_%s' % _jid()[:8],
             'email': 'a_%s@example.invalid' % _jid()[:8],
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id])],
+            'company_id': self.env.company.id,
+            'company_ids': [(6, 0, [self.env.company.id])],
         })
         self.user_b = Users.create({
             'name': 'Sync B', 'login': 'sync_b_%s' % _jid()[:8],
             'email': 'b_%s@example.invalid' % _jid()[:8],
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id])],
+            'company_id': self.env.company.id,
+            'company_ids': [(6, 0, [self.env.company.id])],
         })
         self.note_b = self.env['joplin.note'].with_user(self.user_b).create({
             'title': 'private to B', 'body': 'secret', 'joplin_id': _jid(),
