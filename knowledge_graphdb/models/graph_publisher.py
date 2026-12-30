@@ -62,10 +62,10 @@ class GraphPublisher(models.AbstractModel):
         # D4). The graph lives outside Odoo and has no ir.rule: a record
         # published there cannot be reached by a deletion here, so Art. 17
         # would be unenforceable for it. `exclude_personal_data` defaults to
-        # True — publishing personal data is an active decision.
+        # True -- publishing personal data is an active decision.
         if config.exclude_personal_data and self._is_personal_data_model(Model):
             _logger.info(
-                'knowledge_graphdb: skipped %s,%s — the model declares personal '
+                'knowledge_graphdb: skipped %s,%s -- the model declares personal '
                 'data and exclude_personal_data is set', model_name, record_id)
             return
         if fields_data is None and operation != 'unlink':
@@ -79,11 +79,11 @@ class GraphPublisher(models.AbstractModel):
                 if fields_data and 'id' in fields_data:
                     del fields_data['id']
         # Access check before publishing (D4). The graph has no ir.rule, so a
-        # record the requester cannot read must not be published — otherwise
+        # record the requester cannot read must not be published -- otherwise
         # the graph becomes a side channel around Odoo's own permissions.
         if fields_data is not None and not self._may_read(Model, record_id):
             _logger.info(
-                'knowledge_graphdb: skipped %s,%s — the requesting user cannot '
+                'knowledge_graphdb: skipped %s,%s -- the requesting user cannot '
                 'read the record', model_name, record_id)
             return
         payload = {
@@ -102,14 +102,15 @@ class GraphPublisher(models.AbstractModel):
         """True when the requesting user may read the record.
 
         `sudo()` is deliberately NOT used: the question is what THIS user may
-        see, and sudo would answer for the superuser.
+        see, and sudo would answer for the superuser. `has_access` covers both
+        the model rights and the record rules (ir.rule), and is the portable
+        spelling -- 18.0 has check_access_rights/check_access_rule, 19.0/20.0
+        replaced them with check_access/has_access.
         """
         try:
             record = Model.browse(record_id)
-            return bool(record.exists() and record.check_access_rights(
-                'read', raise_exception=False) is not False
-                and record.check_access_rule('read') is not False)
-        except Exception:  # noqa: BLE001 — a refusal is the safe answer
+            return bool(record.exists() and record.has_access('read'))
+        except Exception:  # noqa: BLE001 -- a refusal is the safe answer
             return False
 
     def _is_personal_data_model(self, Model):

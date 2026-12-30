@@ -39,6 +39,22 @@
                             </group>
                         </group>
                         <notebook>
+                            <page string="Personal Data" name="personal_data">
+                                <group>
+                                    <field name="exclude_personal_data"/>
+                                </group>
+                                <div class="alert alert-warning" role="alert">
+                                    <p>
+                                        The graph lives outside Odoo and has no
+                                        access rules. A personal data record
+                                        published there cannot be reached by a
+                                        deletion in this database — which makes
+                                        Art. 17 unenforceable for it. Leave this
+                                        set unless you have a written reason not
+                                        to.
+                                    </p>
+                                </div>
+                            </page>
                             <page string="Key Fields" name="key_fields">
                                 <field name="key_field_ids">
                                     <list editable="bottom" multi_edit="1">
